@@ -1,5 +1,7 @@
 const client = require('../config/cloudConfig');
 const Transcription = require('../models/transcriptionModel');
+const Patient = require('../models/patientModel');
+const Consultation = require('../models/consultationModel');
 
 const transcribeAudio = async (req, res) => {
   try {
@@ -8,9 +10,33 @@ const transcribeAudio = async (req, res) => {
       return res.status(400).json({ error: 'No audio file uploaded' });
     }
 
-    // Check if user is authenticated
-    if (!req.user) {
-      return res.status(401).json({ error: 'Authentication required' });
+    if (req.user.role !== 'doctor') {
+      return res.status(403).json({ error: 'Access denied. Doctors only.' });
+    }
+
+    let patientId = req.body.patientId;
+    let consultation;
+    if (req.body.consultationId) {
+      consultation = await Consultation.findOne({
+        _id: req.body.consultationId,
+        doctorId: req.user.id,
+        status: 'in_progress'
+      });
+      if (!consultation) {
+        return res.status(404).json({ error: 'Active consultation not found' });
+      }
+      if (patientId && patientId !== consultation.patientId.toString()) {
+        return res.status(400).json({ error: 'Patient does not match the consultation' });
+      }
+      patientId = consultation.patientId;
+    }
+
+    if (patientId) {
+      const patient = await Patient.findOne({
+        _id: patientId,
+        assignedDoctor: req.user.id
+      }).select('_id');
+      if (!patient) return res.status(404).json({ error: 'Patient not found' });
     }
 
     const audioBytes = req.file.buffer;
@@ -70,7 +96,8 @@ const transcribeAudio = async (req, res) => {
     // Save transcription to database
     const transcriptionDoc = new Transcription({
       userId: req.user.id,
-      patientId: req.body.patientId || null,
+      patientId: patientId || null,
+      consultationId: consultation?._id,
       originalFileName: req.file.originalname,
       transcript: transcription,
       audioFormat: fileExtension,
@@ -78,6 +105,12 @@ const transcribeAudio = async (req, res) => {
     });
 
     await transcriptionDoc.save();
+
+    if (consultation) {
+      consultation.transcriptionId = transcriptionDoc._id;
+      consultation.transcript = transcription;
+      await consultation.save();
+    }
 
     console.log('Transcription saved to database successfully');
 

@@ -70,6 +70,7 @@
      "phone": "+1234567890",
      "dateOfBirth": "1990-01-01",
      "gender": "male",
+     "representativeEmail": "pharmacy@example.com",
      "address": {
        "street": "123 Main St",
        "city": "New York",
@@ -168,7 +169,7 @@
     {
       "patientId": "PATIENT_ID",
       "subject": "Appointment Reminder",
-      "message": "Dear John, this is a reminder for your appointment tomorrow."
+      "text": "Dear John, this is a reminder for your appointment tomorrow."
     }
 
 ================================================================================
@@ -187,8 +188,8 @@
         {
           "_id": "transcription_id",
           "patientId": "patient_id",
-          "audioFile": "audio_file_url",
-          "transcription": "Patient reported symptoms...",
+          "originalFileName": "consultation.wav",
+          "transcript": "Patient reported symptoms...",
           "status": "completed",
           "createdAt": "2024-01-27T10:30:00.000Z"
         }
@@ -201,7 +202,8 @@
     Headers: 
       Authorization: Bearer YOUR_JWT_TOKEN
       Content-Type: multipart/form-data
-    Body: FormData with audio file
+    Body: FormData with an `audio` file. Optionally include `patientId` and
+    `consultationId` fields to associate the transcript with an active visit.
 
 ================================================================================
                                 HEALTH CHECK ENDPOINT
@@ -359,4 +361,61 @@ If you encounter issues:
 4. Check that your token is valid and not expired
 5. Test with a simple endpoint before complex operations
 
-Happy Testing! 🚀 
+Happy Testing! 🚀
+
+================================================================================
+                    PATIENT AND CONSULTATION WORKFLOWS
+================================================================================
+
+PATIENT EMAIL VERIFICATION
+  POST /api/auth/verify-email
+  Body: { "token": "token_received_by_email" }
+  Patient accounts must verify their email before reading their linked record.
+  POST /api/auth/resend-verification requires the patient's Bearer token.
+
+GET THE SIGNED-IN PATIENT'S RECORD
+  GET /api/patients/me
+  Requires a verified patient Bearer token.
+  Returns the linked patient record and completed consultations.
+  Patient records link to accounts by matching verified email addresses.
+
+CHECK IN A PATIENT (DOCTOR)
+  POST /api/patients/PATIENT_ID/check-in
+  Requires the assigned doctor's Bearer token.
+  Creates an in-progress consultation and emits `patient:checked-in` over
+  Socket.IO to that doctor's authenticated room.
+
+SOCKET.IO CLIENT
+  Connect to the API origin with:
+    io(API_ORIGIN, { auth: { token: YOUR_JWT_TOKEN } })
+  Listen for `patient:checked-in`. The event contains consultationId, patient
+  id/name, and checkedInAt. The client can then start MediaRecorder and upload
+  the recording to /api/transcribe with consultationId.
+
+CONSULTATION MANAGEMENT (DOCTOR)
+  GET /api/consultations[?patientId=PATIENT_ID]  List owned consultations
+  GET /api/consultations/CONSULTATION_ID         Get one consultation
+  PUT /api/consultations/CONSULTATION_ID         Update symptoms, diagnosis,
+                                                  notes, and prescriptions
+  POST /api/consultations/CONSULTATION_ID/complete
+      Completes the visit and emails an HTML report to the patient's
+      representativeEmail. Add representativeEmail when creating/updating
+      the patient. If email delivery fails, completion remains saved; retry
+      the completion endpoint after fixing email configuration.
+
+Example consultation update:
+  {
+    "symptoms": "Headache and fever",
+    "diagnosis": "Doctor-entered assessment",
+    "notes": "Follow-up in one week",
+    "prescriptions": [
+      { "medication": "Example medicine", "dosage": "1 tablet",
+        "frequency": "Daily", "duration": "5 days",
+        "instructions": "Take with food" }
+    ]
+  }
+
+PRODUCTION CONFIGURATION
+  Set CLIENT_ORIGINS to a comma-separated list of frontend origins so both
+  HTTP and Socket.IO accept the deployed frontend. Email workflows require
+  EMAIL_USER and EMAIL_PASS.

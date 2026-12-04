@@ -11,6 +11,11 @@ const transcriptionSchema = new mongoose.Schema({
     ref: 'Patient',
     required: false
   },
+  consultationId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Consultation',
+    required: false
+  },
   originalFileName: {
     type: String,
     required: true

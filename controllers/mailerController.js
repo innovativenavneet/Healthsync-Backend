@@ -1,5 +1,5 @@
-const nodemailer = require('nodemailer');
 const Patient = require('../models/patientModel');
+const { sendEmail } = require('../services/emailService');
 
 const sendMail = async (req, res) => {
   try {
@@ -31,22 +31,13 @@ const sendMail = async (req, res) => {
       return res.status(404).json({ error: 'Patient not found' });
     }
 
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
-      }
-    });
-
     const mailOptions = {
-      from: process.env.EMAIL_USER,
       to: patient.email,
       subject: subject,
       text: text
     };
 
-    await transporter.sendMail(mailOptions);
+    await sendEmail(mailOptions);
     console.log('Email sent successfully to:', patient.email);
     
     res.status(200).json({ 
@@ -70,7 +61,7 @@ const getPatientsForEmail = async (req, res) => {
     const patients = await Patient.find({ 
       assignedDoctor: req.user.id,
       status: 'active'
-    }).select('name email');
+    }).select('name email representativeEmail');
 
     res.json({ success: true, patients });
   } catch (error) {

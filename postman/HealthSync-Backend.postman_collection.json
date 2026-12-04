@@ -1,0 +1,578 @@
+{
+  "info": {
+    "_postman_id": "bd40bb28-4194-4f4f-94a4-a45f90e55bc5",
+    "name": "HealthSync Backend API",
+    "description": "Documented requests for every HealthSync HTTP endpoint. Import this collection together with HealthSync-Backend.postman_environment.json. Select the HealthSync Backend - Local environment and set real test emails before signup. See postman/README.md for the full endpoint reference, Socket.IO event, configuration, and workflow.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "description": "Unauthenticated server status check.",
+      "item": [
+        {
+          "name": "Check health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Checks that the Express API is responding. Expected response: { status: \"OK\", message: \"HealthSync Backend is running\" }."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "description": "Signup, login, Google login, and patient email verification.",
+      "item": [
+        {
+          "name": "Sign up (doctor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token && body.user && body.user.role === 'doctor') {",
+                  "  pm.environment.set('doctorToken', body.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{doctorName}}\",\n  \"email\": \"{{doctorEmail}}\",\n  \"password\": \"{{doctorPassword}}\",\n  \"role\": \"doctor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/signup",
+            "description": "Creates a doctor account. Required JSON fields: name, email, password (at least 5 characters), and role=\"doctor\". A successful response returns a JWT, which this request saves as doctorToken. Use a new email for each signup."
+          }
+        },
+        {
+          "name": "Sign up (patient)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token && body.user && body.user.role === 'patient') {",
+                  "  pm.environment.set('patientToken', body.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{patientName}}\",\n  \"email\": \"{{patientEmail}}\",\n  \"password\": \"{{patientPassword}}\",\n  \"role\": \"patient\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/signup",
+            "description": "Creates a patient account and emails an email-verification token. Set patientEmail to an inbox you can access. The returned patient JWT is saved as patientToken; verify the emailed token before calling GET /api/patients/me."
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token && body.user) {",
+                  "  const key = body.user.role === 'patient' ? 'patientToken' : 'doctorToken';",
+                  "  pm.environment.set(key, body.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{doctorEmail}}\",\n  \"password\": \"{{doctorPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Authenticates an email/password account. Body fields: email and password. Saves the response JWT to doctorToken or patientToken based on user.role. To log in as a patient, replace the body values with patientEmail and patientPassword."
+          }
+        },
+        {
+          "name": "Google login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token && body.user) {",
+                  "  const key = body.user.role === 'patient' ? 'patientToken' : 'doctorToken';",
+                  "  pm.environment.set(key, body.token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{googleIdToken}}\",\n  \"role\": \"doctor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/googleLogin",
+            "description": "Verifies a Google ID token and signs in or creates an account. Body: token (Google ID token); role is required only when creating a new account and must be doctor or patient. Google must assert email_verified=true. Saves the JWT by role."
+          }
+        },
+        {
+          "name": "Verify patient email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{verificationToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/verify-email",
+            "description": "Verifies a patient email using the one-time token received by email. No Authorization header is required. Token expires after 24 hours. Successful verification links the account to a matching patient record."
+          }
+        },
+        {
+          "name": "Resend verification email",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/resend-verification",
+            "description": "Requires the patient's Bearer JWT. Sends a replacement verification token; requests are limited to one per minute. Returns 429 during the cooldown."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Patient records",
+      "description": "Doctor patient management and patient self-service. Doctor operations are scoped to patients assigned to the authenticated doctor.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{doctorToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Get my patient record",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{patientToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/patients/me",
+            "description": "Patient-only endpoint. Requires a verified patient JWT. Returns the linked Patient record and that patient's completed consultations. The account must have been linked by verified email."
+          }
+        },
+        {
+          "name": "List assigned patients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/patients",
+            "description": "Doctor-only endpoint. Returns patients assigned to the authenticated doctor, newest first."
+          }
+        },
+        {
+          "name": "Get patient by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}",
+            "description": "Gets a patient record by MongoDB ID. The authenticated doctor must own/ be assigned to the patient."
+          }
+        },
+        {
+          "name": "Create patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.patient && body.patient._id) {",
+                  "  pm.environment.set('patientId', body.patient._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{patientName}}\",\n  \"email\": \"{{patientEmail}}\",\n  \"phone\": \"+15555550123\",\n  \"dateOfBirth\": \"1990-01-01\",\n  \"gender\": \"other\",\n  \"representativeEmail\": \"{{representativeEmail}}\",\n  \"address\": {\n    \"street\": \"123 Demo Street\",\n    \"city\": \"Example City\",\n    \"state\": \"CA\",\n    \"zipCode\": \"90000\",\n    \"country\": \"USA\"\n  },\n  \"emergencyContact\": {\n    \"name\": \"Demo Contact\",\n    \"phone\": \"+15555550124\",\n    \"relationship\": \"Friend\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/patients",
+            "description": "Doctor-only. Required: name and unique email. Optional: phone, age, dateOfBirth, gender (male/female/other), address, emergencyContact, representativeEmail. If a verified patient account with the same email exists, it is linked automatically. Saves returned patient._id as patientId."
+          }
+        },
+        {
+          "name": "Update patient",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+15555550125\",\n  \"representativeEmail\": \"{{representativeEmail}}\",\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/patients/{{patientId}}",
+            "description": "Updates supported fields for a patient assigned to the doctor: name, email (only before account linking), phone, age, dateOfBirth, gender, address, emergencyContact, representativeEmail, and status (active/inactive/discharged)."
+          }
+        },
+        {
+          "name": "Add medical history",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"condition\": \"Example condition\",\n  \"diagnosis\": \"Doctor-entered diagnosis\",\n  \"treatment\": \"Doctor-entered treatment\",\n  \"prescription\": \"Example medication and directions\",\n  \"date\": \"2026-11-29T10:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/medical-history",
+            "description": "Doctor-only. Required: condition and diagnosis. treatment and prescription are optional text fields; either can be supplied. date defaults to the current time."
+          }
+        },
+        {
+          "name": "Check in patient",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.consultation && body.consultation._id) {",
+                  "  pm.environment.set('consultationId', body.consultation._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/check-in",
+            "description": "Doctor-only. Creates an in-progress consultation for an active patient assigned to this doctor. No body required. Saves consultation._id as consultationId and emits patient:checked-in to the doctor's Socket.IO room. Returns 409 if that patient already has an active consultation."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transcriptions",
+      "description": "Audio transcription and retrieval. All routes require a JWT; audio transcription is doctor-only.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{doctorToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Transcribe audio file",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.transcriptionId) {",
+                  "  pm.environment.set('transcriptionId', body.transcriptionId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "audio",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "patientId",
+                  "value": "{{patientId}}",
+                  "type": "text",
+                  "disabled": true
+                },
+                {
+                  "key": "consultationId",
+                  "value": "{{consultationId}}",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/transcribe",
+            "description": "Doctor-only. In Postman select a local audio file for the required multipart `audio` field. Enable patientId and/or consultationId form fields to link the result. A consultation must be active and owned by the doctor. Supported extensions handled by the API include wav, mp3, flac, webm, and m4a. Returns transcript and transcriptionId; the raw audio is not archived."
+          }
+        },
+        {
+          "name": "List my transcriptions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/transcribe",
+            "description": "Returns transcriptions belonging to the authenticated user, newest first."
+          }
+        },
+        {
+          "name": "Get transcription by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/transcribe/{{transcriptionId}}",
+            "description": "Returns one transcription only when it belongs to the authenticated user."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Email",
+      "description": "Patient email lookup and doctor-initiated plain-text email.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{doctorToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List active patients for email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/mail/patients",
+            "description": "Doctor-only. Returns active patients assigned to this doctor with name, email, and representativeEmail."
+          }
+        },
+        {
+          "name": "Send plain-text email to patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"subject\": \"HealthSync test message\",\n  \"text\": \"This is a synthetic test email from HealthSync.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/mail",
+            "description": "Doctor-only. Required fields: patientId, subject, and text. Sends to the patient's email address (not the representative). Requires the assigned doctor and working EMAIL_USER/EMAIL_PASS configuration."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultations",
+      "description": "Doctor-owned visit lifecycle. Completing a visit emails an HTML report to the patient's representativeEmail.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{doctorToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List consultations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/consultations",
+            "description": "Doctor-only. Lists consultations belonging to this doctor. To filter by an owned patient, append ?patientId={{patientId}}."
+          }
+        },
+        {
+          "name": "Get consultation by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/consultations/{{consultationId}}",
+            "description": "Gets a consultation owned by the authenticated doctor, including patient and transcription details."
+          }
+        },
+        {
+          "name": "Update active consultation",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symptoms\": \"Headache and fever\",\n  \"diagnosis\": \"Doctor-entered assessment\",\n  \"notes\": \"Follow-up in one week\",\n  \"prescriptions\": [\n    {\n      \"medication\": \"Example medicine\",\n      \"dosage\": \"1 tablet\",\n      \"frequency\": \"Daily\",\n      \"duration\": \"5 days\",\n      \"instructions\": \"Take with food\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/consultations/{{consultationId}}",
+            "description": "Updates an active consultation owned by the doctor. Optional fields: symptoms, diagnosis, notes, prescriptions. Each prescription requires medication and may include dosage, frequency, duration, and instructions. Completed consultations cannot be edited."
+          }
+        },
+        {
+          "name": "Complete consultation and email report",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/consultations/{{consultationId}}/complete",
+            "description": "Completes the consultation and sends an HTML report to the patient's representativeEmail. Add a valid representativeEmail to the patient first. A 502 response means completion was saved but report delivery failed; retry after fixing server email configuration. Repeating a successful request does not intentionally resend the report."
+          }
+        }
+      ]
+    }
+  ]
+}

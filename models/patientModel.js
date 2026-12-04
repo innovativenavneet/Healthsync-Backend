@@ -10,10 +10,22 @@ const patientSchema = new mongoose.Schema({
     required: true,
     unique: true
   },
+  linkedUser: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    unique: true,
+    sparse: true
+  },
+  representativeEmail: {
+    type: String,
+    trim: true,
+    lowercase: true
+  },
   phone: {
     type: String,
     required: false
   },
+  dateOfBirth: Date,
   age: {
     type: Number,
     required: false
@@ -30,10 +42,16 @@ const patientSchema = new mongoose.Schema({
     zipCode: String,
     country: String
   },
+  emergencyContact: {
+    name: String,
+    phone: String,
+    relationship: String
+  },
   medicalHistory: [{
     condition: String,
     diagnosis: String,
     prescription: String,
+    treatment: String,
     date: {
       type: Date,
       default: Date.now

@@ -6,6 +6,10 @@ const userSchema = new mongoose.Schema({
     password: String,
     role: { type: String, enum: ['doctor', 'patient'], required: true },
     googleId: String,
+    emailVerified: { type: Boolean, default: false },
+    emailVerificationTokenHash: String,
+    emailVerificationExpiresAt: Date,
+    emailVerificationSentAt: Date,
 });
 
 module.exports = mongoose.model('User', userSchema);
