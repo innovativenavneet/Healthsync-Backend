@@ -28,11 +28,15 @@ const { attachPatientStatus } = require("./sockets/patientStatus");
 const app = express();
 const allowedOrigins = process.env.CLIENT_ORIGINS
   ? process.env.CLIENT_ORIGINS.split(",")
-      .map((origin) => origin.trim())
+      .map((origin) => origin.trim().replace(/\/+$/, ""))
       .filter(Boolean)
   : process.env.NODE_ENV === "production"
-    ? ["https://healthsync-backend-2qcw.onrender.com", "http://localhost:5173/"]
-    : ["http://localhost:3000", "http://localhost:3001"];
+    ? ["https://healthsync-backend-2qcw.onrender.com", "http://localhost:5173"]
+    : [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:5173",
+      ];
 
 const corsOptions = {
   origin: allowedOrigins,
