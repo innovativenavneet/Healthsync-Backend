@@ -23,7 +23,7 @@ router.post("/chat", async (req, res) => {
     .join("\n");
 
   //extracting user message
-  const contents = message
+  const contents = message2
     .filter((item) => ["user", "assistant"].includes(item.role))
     .map((item) => ({
       role: item.role === "assistant" ? "model" : "user",

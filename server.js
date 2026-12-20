@@ -31,7 +31,10 @@ app.use(
   cors({
     origin:
       process.env.NODE_ENV === "production"
-        ? ["https://healthsync-backend-2qcw.onrender.com"]
+        ? [
+            "https://healthsync-backend-2qcw.onrender.com",
+            "http://localhost:5173/",
+          ]
         : ["http://localhost:3000", "http://localhost:3001"],
     credentials: true,
   }),
