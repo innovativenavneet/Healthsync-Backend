@@ -1,18 +1,12 @@
 const jwt = require('jsonwebtoken');
 
-const AUTH_HEADER = process.env.AUTH_HEADER || 'authorization';
-
-// Basic authentication middleware
 const requireAuth = (req, res, next) => {
-    const authHeader = req.headers[AUTH_HEADER.toLowerCase()];
-    if (!authHeader) return res.status(401).json({ error: 'No token provided' });
-
-    const token = authHeader.split(' ')[1];
-    if (!token) return res.status(401).json({ error: 'Malformed token' });
+    const token = req.cookies?.access;
+    if (!token) return res.status(401).json({ error: 'No token provided' });
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
-        req.user = decoded;
+        const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY, { algorithms: ['HS256'] });
+        req.user = { id: decoded.sub, sub: decoded.sub, role: decoded.role };
         next();
     } catch (err) {
         return res.status(401).json({ error: 'Invalid token' });

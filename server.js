@@ -1,5 +1,6 @@
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const mongoose = require("mongoose");
 const http = require("http");
 require("dotenv").config({ path: "./config/.env" });
@@ -26,6 +27,7 @@ const authRoutes = require("./routes/authRoutes");
 const consultationRoutes = require("./routes/consultationRoutes");
 const { attachPatientStatus } = require("./sockets/patientStatus");
 const app = express();
+// here work needed so that can be added protection
 const allowedOrigins = process.env.CLIENT_ORIGINS
   ? process.env.CLIENT_ORIGINS.split(",")
       .map((origin) => origin.trim().replace(/\/+$/, ""))
@@ -39,12 +41,20 @@ const allowedOrigins = process.env.CLIENT_ORIGINS
       ];
 
 const corsOptions = {
-  origin: allowedOrigins,
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error("Origin not allowed by CORS"));
+  },
   credentials: true,
+  allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
 };
 
 // CORS configuration for production
 app.use(cors(corsOptions));
+app.use(cookieParser());
 
 app.use(express.json());
 app.use("/uploads", express.static("uploads"));
