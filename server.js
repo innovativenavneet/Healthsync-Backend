@@ -28,30 +28,32 @@ const consultationRoutes = require("./routes/consultationRoutes");
 const { attachPatientStatus } = require("./sockets/patientStatus");
 const app = express();
 // here work needed so that can be added protection
-const allowedOrigins = process.env.CLIENT_ORIGINS
-  ? process.env.CLIENT_ORIGINS.split(",")
-      .map((origin) => origin.trim().replace(/\/+$/, ""))
-      .filter(Boolean)
-  : process.env.NODE_ENV === "production"
-    ? [
-        "https://healthsync-frontend-nine.vercel.app",
-        "https://healthsync-backend-2qcw.onrender.com",
-        "http://localhost:5173",
-      ]
-    : [
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "http://localhost:5173",
-        "https://healthsync-frontend-nine.vercel.app",
-      ];
+const defaultAllowedOrigins = [
+  "https://healthsync-frontend-nine.vercel.app",
+  "https://healthsync-backend-2qcw.onrender.com",
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "http://localhost:5173",
+];
+const configuredOrigins = (process.env.CLIENT_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+const allowedOrigins = [
+  ...new Set([...defaultAllowedOrigins, ...configuredOrigins]),
+];
 
 const corsOptions = {
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    const normalizedOrigin = origin?.replace(/\/+$/, "");
+    if (!origin || allowedOrigins.includes(normalizedOrigin)) {
       callback(null, true);
       return;
     }
-    callback(new Error("Origin not allowed by CORS"));
+    console.warn(
+      `Origin not allowed by CORS: ${origin}. Allowed origins: ${allowedOrigins.join(", ")}`
+    );
+    callback(null, false);
   },
   credentials: true,
   allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
