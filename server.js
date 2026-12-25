@@ -33,11 +33,16 @@ const allowedOrigins = process.env.CLIENT_ORIGINS
       .map((origin) => origin.trim().replace(/\/+$/, ""))
       .filter(Boolean)
   : process.env.NODE_ENV === "production"
-    ? ["https://healthsync-backend-2qcw.onrender.com", "http://localhost:5173"]
+    ? [
+        "https://healthsync-frontend-nine.vercel.app",
+        "https://healthsync-backend-2qcw.onrender.com",
+        "http://localhost:5173",
+      ]
     : [
         "http://localhost:3000",
         "http://localhost:3001",
         "http://localhost:5173",
+        "https://healthsync-frontend-nine.vercel.app",
       ];
 
 const corsOptions = {
